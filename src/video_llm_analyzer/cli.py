@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from video_llm_analyzer.config import DEFAULT_CONFIG_PATH, load_config, merge_cli_args
-from video_llm_analyzer.extractor import ExtractionConfig, extract_changed_frames
+from video_llm_analyzer.extractor import extract_changed_frames
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +33,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Nao grava automaticamente o primeiro frame de cada video.",
     )
+    debug_group = parser.add_mutually_exclusive_group()
+    debug_group.add_argument(
+        "--debug",
+        action="store_true",
+        default=None,
+        help="Mantem as imagens geradas na pasta de frames.",
+    )
+    debug_group.add_argument(
+        "--no-debug",
+        dest="debug",
+        action="store_false",
+        help="Exclui as imagens da pasta de frames ao terminar cada video.",
+    )
     return parser
 
 
@@ -46,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Configuracao: {args.config}")
     print(f"Min change ratio: {config.min_change_ratio}")
     print(f"Pixel threshold: {config.pixel_threshold}")
+    print(f"Debug: {str(config.debug).lower()}")
     print(f"Videos processados: {result.videos_processed}")
     print(f"Frames lidos: {result.frames_read}")
     print(f"Frames salvos: {result.frames_saved}")

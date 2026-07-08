@@ -52,6 +52,7 @@ Ou:
 - `--pixel-threshold`: diferenca minima de intensidade para considerar que um pixel mudou. Valores menores deixam a comparacao mais sensivel.
 - `--image-ext`: formato da imagem salva, como `jpg` ou `png`.
 - `--skip-first-frame`: nao salva automaticamente o primeiro frame de cada video.
+- `--debug` / `--no-debug`: mantem ou exclui as imagens ao terminar cada video.
 - `--config`: caminho de um arquivo de configuracao alternativo.
 
 Por padrao, o primeiro frame de cada video e salvo, e os frames seguintes sao comparados com o ultimo frame salvo.
@@ -68,6 +69,10 @@ min_change_ratio = 0.005
 pixel_threshold = 20
 image_ext = jpg
 save_first_frame = true
+debug = true
 ```
 
 Se voce informar um parametro no comando, ele sobrescreve o valor do arquivo apenas naquela execucao.
+
+Quando `debug = true`, as imagens geradas permanecem em `frames/`.
+Quando `debug = false`, as imagens sao excluidas depois que cada video termina de ser lido; assim, antes do proximo video e ao final do ultimo video, a pasta `frames/` fica sem imagens.

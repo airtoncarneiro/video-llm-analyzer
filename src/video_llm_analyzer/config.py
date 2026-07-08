@@ -25,6 +25,7 @@ def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> ExtractionConfig:
         pixel_threshold=int(section.get("pixel_threshold", ExtractionConfig.pixel_threshold)),
         image_ext=section.get("image_ext", ExtractionConfig.image_ext),
         save_first_frame=_parse_bool(section.get("save_first_frame", ExtractionConfig.save_first_frame)),
+        debug=_parse_bool(section.get("debug", ExtractionConfig.debug)),
     )
 
 
@@ -46,6 +47,7 @@ def merge_cli_args(base_config: ExtractionConfig, args: object) -> ExtractionCon
             if args.skip_first_frame is not None
             else base_config.save_first_frame
         ),
+        debug=args.debug if args.debug is not None else base_config.debug,
     )
 
 
@@ -60,4 +62,3 @@ def _parse_bool(value: object) -> bool:
         return False
 
     raise ValueError(f"Valor booleano invalido no arquivo de configuracao: {value}")
-

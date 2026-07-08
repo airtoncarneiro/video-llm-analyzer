@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from video_llm_analyzer.config import load_config
-from video_llm_analyzer.extractor import discover_videos, frame_changed
+from video_llm_analyzer.extractor import clear_frames_dir, discover_videos, frame_changed
 
 
 class ExtractorTest(unittest.TestCase):
@@ -53,6 +53,7 @@ class ExtractorTest(unittest.TestCase):
                         "pixel_threshold = 20",
                         "image_ext = png",
                         "save_first_frame = false",
+                        "debug = false",
                     ]
                 ),
                 encoding="utf-8",
@@ -66,6 +67,18 @@ class ExtractorTest(unittest.TestCase):
             self.assertEqual(config.pixel_threshold, 20)
             self.assertEqual(config.image_ext, "png")
             self.assertFalse(config.save_first_frame)
+            self.assertFalse(config.debug)
+
+    def test_clear_frames_dir_preserves_hidden_files(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            frames_dir = Path(temp_dir)
+            (frames_dir / ".gitkeep").touch()
+            (frames_dir / "video_frame_000001.jpg").touch()
+            (frames_dir / "video_frame_000002.png").touch()
+
+            clear_frames_dir(frames_dir)
+
+            self.assertEqual(sorted(path.name for path in frames_dir.iterdir()), [".gitkeep"])
 
 
 if __name__ == "__main__":

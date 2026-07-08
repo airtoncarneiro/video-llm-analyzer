@@ -28,6 +28,7 @@ class ExtractionConfig:
     pixel_threshold: int = 20
     image_ext: str = "jpg"
     save_first_frame: bool = True
+    debug: bool = True
 
 
 @dataclass(frozen=True)
@@ -57,10 +58,14 @@ def extract_changed_frames(config: ExtractionConfig) -> ExtractionResult:
     frames_saved = 0
 
     for video_path in discover_videos(config.video_dir):
-        video_result = _extract_from_video(video_path, config)
-        videos_processed += 1
-        frames_read += video_result.frames_read
-        frames_saved += video_result.frames_saved
+        try:
+            video_result = _extract_from_video(video_path, config)
+            videos_processed += 1
+            frames_read += video_result.frames_read
+            frames_saved += video_result.frames_saved
+        finally:
+            if not config.debug:
+                clear_frames_dir(config.frames_dir)
 
     return ExtractionResult(
         videos_processed=videos_processed,
@@ -143,6 +148,15 @@ def _write_frame(
 
     if not cv2.imwrite(str(output_path), frame):
         raise RuntimeError(f"Nao foi possivel gravar o frame: {output_path}")
+
+
+def clear_frames_dir(frames_dir: Path) -> None:
+    if not frames_dir.exists():
+        return
+
+    for path in frames_dir.iterdir():
+        if path.is_file() and not path.name.startswith("."):
+            path.unlink()
 
 
 def _validate_config(config: ExtractionConfig) -> None:
