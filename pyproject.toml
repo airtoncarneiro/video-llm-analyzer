@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-llm-analyzer"
+version = "0.1.0"
+description = "Extracts representative changed frames from videos."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python>=4.9.0",
+]
+
+[project.scripts]
+video-frame-extractor = "video_llm_analyzer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
