@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from video_llm_analyzer.config import load_config
+from video_llm_analyzer.app import normalize_video_analysis
+from video_llm_analyzer.config import load_config, load_llm_config
 from video_llm_analyzer.extractor import (
     ExtractionConfig,
     clear_frames_dir,
@@ -12,6 +13,7 @@ from video_llm_analyzer.extractor import (
     extract_changed_frames,
     frame_changed,
 )
+from video_llm_analyzer.llm import parse_llm_json_response
 
 
 class ExtractorTest(unittest.TestCase):
@@ -60,12 +62,22 @@ class ExtractorTest(unittest.TestCase):
                         "image_ext = png",
                         "save_first_frame = false",
                         "debug = false",
+                        "",
+                        "[llm]",
+                        "enabled = false",
+                        "api_url = http://localhost:1234/api/v1/chat",
+                        "model = qwen/qwen3-vl-8b",
+                        "prompt_file = custom_prompt.md",
+                        "output_file = custom_output/result.json",
+                        "system_prompt = Retorne somente JSON.",
+                        "timeout_seconds = 120",
                     ]
                 ),
                 encoding="utf-8",
             )
 
             config = load_config(config_path)
+            llm_config = load_llm_config(config_path)
 
             self.assertEqual(config.video_dir, Path("input_videos"))
             self.assertEqual(config.frames_dir, Path("output_frames"))
@@ -74,6 +86,13 @@ class ExtractorTest(unittest.TestCase):
             self.assertEqual(config.image_ext, "png")
             self.assertFalse(config.save_first_frame)
             self.assertFalse(config.debug)
+            self.assertFalse(llm_config.enabled)
+            self.assertEqual(llm_config.api_url, "http://localhost:1234/api/v1/chat")
+            self.assertEqual(llm_config.model, "qwen/qwen3-vl-8b")
+            self.assertEqual(llm_config.prompt_file, Path("custom_prompt.md"))
+            self.assertEqual(llm_config.output_file, Path("custom_output/result.json"))
+            self.assertEqual(llm_config.system_prompt, "Retorne somente JSON.")
+            self.assertEqual(llm_config.timeout_seconds, 120)
 
     def test_clear_frames_dir_preserves_hidden_files(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -102,6 +121,73 @@ class ExtractorTest(unittest.TestCase):
 
             self.assertEqual(result.videos_processed, 0)
             self.assertEqual(sorted(path.name for path in frames_dir.iterdir()), [".gitkeep"])
+
+    def test_parse_llm_json_response_reads_local_chat_output(self) -> None:
+        response = {
+            "output": [
+                {
+                    "type": "message",
+                    "content": '[{"imagem": "frame", "get-date": "2026-07-08", "terminal_aberto": true}]',
+                }
+            ]
+        }
+
+        parsed = parse_llm_json_response(response)
+
+        self.assertEqual(parsed[0]["imagem"], "frame")
+        self.assertTrue(parsed[0]["terminal_aberto"])
+
+    def test_parse_llm_json_response_extracts_json_from_markdown(self) -> None:
+        response = {
+            "output": [
+                {
+                    "type": "message",
+                    "content": '```json\n{"ok": true}\n```',
+                }
+            ]
+        }
+
+        self.assertEqual(parse_llm_json_response(response), {"ok": True})
+
+    def test_normalize_video_analysis_keeps_consolidated_object(self) -> None:
+        analysis = normalize_video_analysis(
+            {
+                "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                "terminal_aberto": "false",
+            }
+        )
+
+        self.assertEqual(
+            analysis,
+            {
+                "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                "terminal_aberto": False,
+            },
+        )
+
+    def test_normalize_video_analysis_collapses_per_frame_list(self) -> None:
+        analysis = normalize_video_analysis(
+            [
+                {
+                    "imagem": "video_frame_000001",
+                    "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                    "terminal_aberto": True,
+                },
+                {
+                    "imagem": "video_frame_000447",
+                    "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                    "terminal_aberto": False,
+                },
+            ]
+        )
+
+        self.assertEqual(
+            analysis,
+            {
+                "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                "terminal_aberto": False,
+            },
+        )
 
 
 if __name__ == "__main__":

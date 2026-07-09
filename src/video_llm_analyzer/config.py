@@ -4,10 +4,12 @@ import configparser
 from pathlib import Path
 
 from video_llm_analyzer.extractor import ExtractionConfig
+from video_llm_analyzer.llm import LLMConfig
 
 
 DEFAULT_CONFIG_PATH = Path("config.ini")
-CONFIG_SECTION = "extraction"
+EXTRACTION_SECTION = "extraction"
+LLM_SECTION = "llm"
 
 
 def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> ExtractionConfig:
@@ -16,7 +18,7 @@ def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> ExtractionConfig:
     if config_path.exists():
         parser.read(config_path)
 
-    section = parser[CONFIG_SECTION] if parser.has_section(CONFIG_SECTION) else {}
+    section = parser[EXTRACTION_SECTION] if parser.has_section(EXTRACTION_SECTION) else {}
 
     return ExtractionConfig(
         video_dir=Path(section.get("video_dir", str(ExtractionConfig.video_dir))),
@@ -26,6 +28,25 @@ def load_config(config_path: Path = DEFAULT_CONFIG_PATH) -> ExtractionConfig:
         image_ext=section.get("image_ext", ExtractionConfig.image_ext),
         save_first_frame=_parse_bool(section.get("save_first_frame", ExtractionConfig.save_first_frame)),
         debug=_parse_bool(section.get("debug", ExtractionConfig.debug)),
+    )
+
+
+def load_llm_config(config_path: Path = DEFAULT_CONFIG_PATH) -> LLMConfig:
+    parser = configparser.ConfigParser()
+
+    if config_path.exists():
+        parser.read(config_path)
+
+    section = parser[LLM_SECTION] if parser.has_section(LLM_SECTION) else {}
+
+    return LLMConfig(
+        enabled=_parse_bool(section.get("enabled", LLMConfig.enabled)),
+        api_url=section.get("api_url", LLMConfig.api_url),
+        model=section.get("model", LLMConfig.model),
+        prompt_file=Path(section.get("prompt_file", str(LLMConfig.prompt_file))),
+        output_file=Path(section.get("output_file", str(LLMConfig.output_file))),
+        system_prompt=section.get("system_prompt", LLMConfig.system_prompt),
+        timeout_seconds=int(section.get("timeout_seconds", LLMConfig.timeout_seconds)),
     )
 
 
@@ -48,6 +69,22 @@ def merge_cli_args(base_config: ExtractionConfig, args: object) -> ExtractionCon
             else base_config.save_first_frame
         ),
         debug=args.debug if args.debug is not None else base_config.debug,
+    )
+
+
+def merge_llm_cli_args(base_config: LLMConfig, args: object) -> LLMConfig:
+    return LLMConfig(
+        enabled=args.llm_enabled if args.llm_enabled is not None else base_config.enabled,
+        api_url=args.llm_api_url or base_config.api_url,
+        model=args.llm_model or base_config.model,
+        prompt_file=args.prompt_file or base_config.prompt_file,
+        output_file=args.output_file or base_config.output_file,
+        system_prompt=args.system_prompt or base_config.system_prompt,
+        timeout_seconds=(
+            args.llm_timeout_seconds
+            if args.llm_timeout_seconds is not None
+            else base_config.timeout_seconds
+        ),
     )
 
 

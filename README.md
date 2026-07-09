@@ -7,10 +7,12 @@ Aplicacao Python para ler videos da pasta `video/`, comparar frame a frame e gra
 ```text
 .
 ├── frames/                  # Saida dos frames extraidos
+├── output/                  # JSON agregado gerado pelo LLM
 ├── video/                   # Entrada dos arquivos de video
 ├── src/video_llm_analyzer/  # Codigo da aplicacao
 ├── tests/                   # Testes
 ├── config.ini               # Valores padrao da aplicacao
+├── prompt.md                # Prompt enviado ao LLM
 ├── pyproject.toml
 └── README.md
 ```
@@ -53,6 +55,11 @@ Ou:
 - `--image-ext`: formato da imagem salva, como `jpg` ou `png`.
 - `--skip-first-frame`: nao salva automaticamente o primeiro frame de cada video.
 - `--debug` / `--no-debug`: mantem ou exclui as imagens ao terminar cada video.
+- `--llm` / `--skip-llm`: ativa ou desativa a analise das imagens pelo LLM.
+- `--llm-api-url`: URL da API local compativel com OpenAI.
+- `--llm-model`: modelo usado na chamada ao LLM.
+- `--prompt-file`: arquivo de prompt enviado ao LLM.
+- `--output-file`: caminho do JSON agregado gerado ao final.
 - `--config`: caminho de um arquivo de configuracao alternativo.
 
 Por padrao, o primeiro frame de cada video e salvo, e os frames seguintes sao comparados com o ultimo frame salvo.
@@ -70,9 +77,50 @@ pixel_threshold = 20
 image_ext = jpg
 save_first_frame = true
 debug = true
+
+[llm]
+enabled = true
+api_url = http://localhost:1234/api/v1/chat
+model = qwen/qwen3-vl-8b
+prompt_file = prompt.md
+output_file = output/analysis.json
+system_prompt = Responda somente com JSON valido.
+timeout_seconds = 300
 ```
 
 Se voce informar um parametro no comando, ele sobrescreve o valor do arquivo apenas naquela execucao.
 
 Quando `debug = true`, as imagens geradas permanecem em `frames/`.
 Quando `debug = false`, as imagens sao excluidas depois que cada video termina de ser lido; assim, antes do proximo video e ao final do ultimo video, a pasta `frames/` fica sem imagens.
+
+## Fluxo com LLM
+
+Para cada video, a aplicacao:
+
+1. Extrai os frames diferentes para `frames/`.
+2. Envia todos os frames extraidos daquele video junto com o conteudo de `prompt.md` para a API LLM.
+3. Aguarda o retorno do LLM em JSON consolidado para aquele video.
+4. Repete o processo para os demais videos.
+5. Junta os resultados em um unico arquivo, por padrao `output/analysis.json`.
+
+O JSON final usa este formato:
+
+```json
+{
+  "videos": [
+    {
+      "video": "video1_pegou.mp4",
+      "analysis": {
+        "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+        "terminal_aberto": false
+      }
+    }
+  ]
+}
+```
+
+Para testar apenas a extracao sem chamar o LLM:
+
+```bash
+.venv/bin/video-frame-extractor --skip-llm
+```

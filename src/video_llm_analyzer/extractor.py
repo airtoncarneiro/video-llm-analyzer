@@ -38,6 +38,14 @@ class ExtractionResult:
     frames_saved: int
 
 
+@dataclass(frozen=True)
+class VideoExtractionResult:
+    video_path: Path
+    frames_read: int
+    frames_saved: int
+    saved_frame_paths: list[Path]
+
+
 def discover_videos(video_dir: Path) -> list[Path]:
     if not video_dir.exists():
         return []
@@ -62,7 +70,7 @@ def extract_changed_frames(config: ExtractionConfig) -> ExtractionResult:
 
     for video_path in discover_videos(config.video_dir):
         try:
-            video_result = _extract_from_video(video_path, config)
+            video_result = extract_changed_frames_from_video(video_path, config)
             videos_processed += 1
             frames_read += video_result.frames_read
             frames_saved += video_result.frames_saved
@@ -77,13 +85,16 @@ def extract_changed_frames(config: ExtractionConfig) -> ExtractionResult:
     )
 
 
-def _extract_from_video(video_path: Path, config: ExtractionConfig) -> ExtractionResult:
+def extract_changed_frames_from_video(
+    video_path: Path, config: ExtractionConfig
+) -> VideoExtractionResult:
     capture = cv2.VideoCapture(str(video_path))
     if not capture.isOpened():
         raise RuntimeError(f"Nao foi possivel abrir o video: {video_path}")
 
     frames_read = 0
     frames_saved = 0
+    saved_frame_paths: list[Path] = []
     last_saved_frame: np.ndarray | None = None
 
     try:
@@ -107,20 +118,26 @@ def _extract_from_video(video_path: Path, config: ExtractionConfig) -> Extractio
 
             if should_save:
                 frames_saved += 1
-                _write_frame(
+                saved_frame_path = _write_frame(
                     frame=frame,
                     output_dir=config.frames_dir,
                     video_path=video_path,
                     frame_number=frames_read,
                     image_ext=config.image_ext,
                 )
+                saved_frame_paths.append(saved_frame_path)
                 last_saved_frame = frame
             elif last_saved_frame is None:
                 last_saved_frame = frame
     finally:
         capture.release()
 
-    return ExtractionResult(videos_processed=1, frames_read=frames_read, frames_saved=frames_saved)
+    return VideoExtractionResult(
+        video_path=video_path,
+        frames_read=frames_read,
+        frames_saved=frames_saved,
+        saved_frame_paths=saved_frame_paths,
+    )
 
 
 def frame_changed(
@@ -145,12 +162,14 @@ def _write_frame(
     video_path: Path,
     frame_number: int,
     image_ext: str,
-) -> None:
+) -> Path:
     extension = image_ext.lower().lstrip(".")
     output_path = output_dir / f"{video_path.stem}_frame_{frame_number:06d}.{extension}"
 
     if not cv2.imwrite(str(output_path), frame):
         raise RuntimeError(f"Nao foi possivel gravar o frame: {output_path}")
+
+    return output_path
 
 
 def clear_frames_dir(frames_dir: Path) -> None:
