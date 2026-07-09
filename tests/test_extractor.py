@@ -29,6 +29,20 @@ class ExtractorTest(unittest.TestCase):
 
             self.assertEqual(discover_videos(tmp_path), [tmp_path / "a.mp4", tmp_path / "b.mov"])
 
+    def test_discover_videos_walks_subdirectories(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            tmp_path = Path(temp_dir)
+            nested_dir = tmp_path / "subdir"
+            nested_dir.mkdir()
+            (tmp_path / "root.mp4").touch()
+            (nested_dir / "nested.mov").touch()
+            (nested_dir / "notes.txt").touch()
+
+            self.assertEqual(
+                discover_videos(tmp_path),
+                [tmp_path / "root.mp4", nested_dir / "nested.mov"],
+            )
+
     def test_frame_changed_uses_configurable_thresholds(self) -> None:
         previous = np.zeros((10, 10, 3), dtype=np.uint8)
         current = previous.copy()

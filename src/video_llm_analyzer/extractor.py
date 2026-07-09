@@ -52,7 +52,7 @@ def discover_videos(video_dir: Path) -> list[Path]:
 
     return sorted(
         path
-        for path in video_dir.iterdir()
+        for path in video_dir.rglob("*")
         if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
     )
 
