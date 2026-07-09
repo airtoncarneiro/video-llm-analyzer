@@ -17,6 +17,8 @@ class LLMConfig:
     model: str = "qwen/qwen3-vl-8b"
     prompt_file: Path = Path("prompt.md")
     output_file: Path = Path("output/analysis.json")
+    synthesis_prompt_file: Path = Path("prompts/synthesis_prompt.md")
+    synthesized_output_file: Path = Path("output/analysis_synthesized.json")
     system_prompt: str = "Responda somente com JSON valido."
     timeout_seconds: int = 300
 

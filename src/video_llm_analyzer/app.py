@@ -12,23 +12,6 @@ from video_llm_analyzer.extractor import (
 )
 from video_llm_analyzer.llm import LLMClient, LLMConfig, load_prompt, save_aggregated_json
 
-SYNTHESIS_PROMPT = """Você é um assistente de ETL. Receberá um JSON com análises de frames de vídeos. Retorne APENAS um JSON sintetizado por vídeo, sem texto adicional, seguindo estritamente estas regras:
-
-1. \"get-date\": Retorne a data e hora completas (extraída do primeiro frame que contenha a data completa).
-2. \"terminal_aberto\": Avalie a sequência de frames. Se todos forem true, retorne true. Se os últimos frames mudaram para false, retorne false (o estado final prevalece).
-3. \"total_frames\" e \"frames_enviados_llm\": Copie os valores exatos do objeto raiz do vídeo.
-
-Formato de saída obrigatório:
-{
-  \"nome_do_video.mp4\": {
-    \"get-date\": \"data e hora completas\",
-    \"terminal_aberto\": true/false,
-    \"total_frames\": 0,
-    \"frames_enviados_llm\": 0
-  }
-}
-"""
-
 
 @dataclass(frozen=True)
 class ProcessingResult:
@@ -46,6 +29,9 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
         clear_frames_dir(extraction_config.frames_dir)
 
     prompt = load_prompt(llm_config.prompt_file) if llm_config.enabled else ""
+    synthesis_prompt = (
+        load_prompt(llm_config.synthesis_prompt_file) if llm_config.enabled else ""
+    )
     llm_client = LLMClient(llm_config) if llm_config.enabled else None
     video_results: list[dict[str, Any]] = []
 
@@ -94,8 +80,8 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
 
         if llm_client is not None:
             synthesis_payload = _build_synthesis_payload(video_results)
-            synthesized_json = llm_client.synthesize_json(synthesis_payload, SYNTHESIS_PROMPT)
-            synthesized_output_file = output_file.with_name("analysis_synthesized.json")
+            synthesized_json = llm_client.synthesize_json(synthesis_payload, synthesis_prompt)
+            synthesized_output_file = llm_config.synthesized_output_file
             save_aggregated_json(synthesized_output_file, synthesized_json)
 
     return ProcessingResult(

@@ -45,6 +45,12 @@ def load_llm_config(config_path: Path = DEFAULT_CONFIG_PATH) -> LLMConfig:
         model=section.get("model", LLMConfig.model),
         prompt_file=Path(section.get("prompt_file", str(LLMConfig.prompt_file))),
         output_file=Path(section.get("output_file", str(LLMConfig.output_file))),
+        synthesis_prompt_file=Path(
+            section.get("synthesis_prompt_file", str(LLMConfig.synthesis_prompt_file))
+        ),
+        synthesized_output_file=Path(
+            section.get("synthesized_output_file", str(LLMConfig.synthesized_output_file))
+        ),
         system_prompt=section.get("system_prompt", LLMConfig.system_prompt),
         timeout_seconds=int(section.get("timeout_seconds", LLMConfig.timeout_seconds)),
     )
@@ -79,6 +85,8 @@ def merge_llm_cli_args(base_config: LLMConfig, args: object) -> LLMConfig:
         model=args.llm_model or base_config.model,
         prompt_file=args.prompt_file or base_config.prompt_file,
         output_file=args.output_file or base_config.output_file,
+        synthesis_prompt_file=base_config.synthesis_prompt_file,
+        synthesized_output_file=base_config.synthesized_output_file,
         system_prompt=args.system_prompt or base_config.system_prompt,
         timeout_seconds=(
             args.llm_timeout_seconds

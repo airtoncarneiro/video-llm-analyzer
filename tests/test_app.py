@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from video_llm_analyzer.app import process_videos
+from video_llm_analyzer.config import load_llm_config
 from video_llm_analyzer.extractor import ExtractionConfig, VideoExtractionResult
 from video_llm_analyzer.llm import LLMConfig
 import video_llm_analyzer.app as app_module
@@ -111,13 +112,34 @@ def test_process_videos_writes_synthesized_json_after_processing(monkeypatch, tm
         frames_dir=frames_dir,
         debug=True,
     )
-    llm_config = LLMConfig(enabled=True, output_file=tmp_path / "output" / "analysis.json")
+    llm_config = LLMConfig(
+        enabled=True,
+        output_file=tmp_path / "output" / "analysis.json",
+        synthesized_output_file=tmp_path / "output" / "analysis_synthesized.json",
+    )
 
     process_videos(extraction_config, llm_config)
 
-    synthesized_path = llm_config.output_file.with_name("analysis_synthesized.json")
+    synthesized_path = llm_config.synthesized_output_file
     assert synthesized_path.exists()
 
     synthesized_payload = json.loads(synthesized_path.read_text(encoding="utf-8"))
     assert synthesized_payload["video.mp4"]["terminal_aberto"] is True
     assert synthesized_payload["video.mp4"]["total_frames"] == 1
+
+
+def test_load_llm_config_reads_synthesis_prompt_and_output_path(tmp_path):
+    config_path = tmp_path / "config.ini"
+    config_path.write_text(
+        "[llm]\n"
+        "prompt_file = prompt.md\n"
+        "output_file = output/analysis.json\n"
+        "synthesis_prompt_file = prompts/synthesis.md\n"
+        "synthesized_output_file = output/analysis_synthesized.json\n",
+        encoding="utf-8",
+    )
+
+    llm_config = load_llm_config(config_path)
+
+    assert llm_config.synthesis_prompt_file == Path("prompts/synthesis.md")
+    assert llm_config.synthesized_output_file == Path("output/analysis_synthesized.json")
