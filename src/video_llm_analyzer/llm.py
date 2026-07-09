@@ -26,15 +26,16 @@ class LLMClient:
         self.config = config
 
     def analyze_images(self, image_paths: list[Path], prompt: str) -> Any:
+        ordered_image_paths = sorted(image_paths, key=lambda path: path.name)
         prompt_with_image_names = "\n\nImagens enviadas em ordem:\n" + "\n".join(
-            f"- {path.name}" for path in image_paths
+            f"- {path.name}" for path in ordered_image_paths
         )
         payload = {
             "model": self.config.model,
             "system_prompt": self.config.system_prompt,
             "input": [
                 {"type": "text", "content": prompt + prompt_with_image_names},
-                *[_encode_image(path) for path in image_paths],
+                *[_encode_image(path) for path in ordered_image_paths],
             ],
         }
 

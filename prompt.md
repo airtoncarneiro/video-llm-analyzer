@@ -3,6 +3,8 @@ Você é um analista de segurança cibernética e processamento de imagens. Sua 
 Analise todas as imagens anexas como uma sequência temporal de um único vídeo.
 Os nomes dos arquivos estão numerados, então considere a sequência do menor número para o maior para entender a ordem dos acontecimentos. Exemplo: o arquivo `meu_video_000321.jpg` representa um momento posterior ao arquivo `meu_video_000001.jpg`.
 
+Use a sequência completa para inferir o estado final do vídeo. Não tire conclusões com base apenas na última imagem isolada; analise a continuidade da sessão inteira para decidir se o terminal permaneceu aberto ou foi fechado ao final.
+
 Você deve fazer duas análises sobre o vídeo inteiro:
 
 1. Identifique a janela do terminal e capture a data e hora retornada pela execução do comando `Get-Date` ou equivalente. Extraia o valor exato exibido nas imagens.

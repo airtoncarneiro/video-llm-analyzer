@@ -1,0 +1,62 @@
+import json
+from pathlib import Path
+
+from video_llm_analyzer.app import process_videos
+from video_llm_analyzer.extractor import ExtractionConfig, VideoExtractionResult
+from video_llm_analyzer.llm import LLMConfig
+import video_llm_analyzer.app as app_module
+
+
+class FakeLLMClient:
+    def __init__(self, config):
+        self.config = config
+
+    def analyze_images(self, image_paths, prompt):
+        return {
+            "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+            "terminal_aberto": True,
+        }
+
+
+def test_process_videos_writes_one_analysis_entry_per_saved_frame(monkeypatch, tmp_path):
+    video_path = tmp_path / "video.mp4"
+    video_path.write_bytes(b"video")
+
+    frames_dir = tmp_path / "frames"
+    frames_dir.mkdir()
+    frame_a = frames_dir / "sample_frame_a.jpg"
+    frame_b = frames_dir / "sample_frame_b.jpg"
+    frame_a.write_bytes(b"a")
+    frame_b.write_bytes(b"b")
+
+    monkeypatch.setattr(app_module, "discover_videos", lambda _: [video_path])
+    monkeypatch.setattr(
+        app_module,
+        "extract_changed_frames_from_video",
+        lambda video_path, config: VideoExtractionResult(
+            video_path=video_path,
+            frames_read=2,
+            frames_saved=2,
+            saved_frame_paths=[frame_a, frame_b],
+        ),
+    )
+    monkeypatch.setattr(app_module, "load_prompt", lambda _: "prompt")
+    monkeypatch.setattr(app_module, "LLMClient", FakeLLMClient)
+
+    extraction_config = ExtractionConfig(
+        video_dir=tmp_path / "videos",
+        frames_dir=frames_dir,
+        debug=True,
+    )
+    llm_config = LLMConfig(enabled=True, output_file=tmp_path / "output" / "analysis.json")
+
+    result = process_videos(extraction_config, llm_config)
+
+    assert result.llm_requests == 2
+
+    saved_payload = json.loads(llm_config.output_file.read_text(encoding="utf-8"))
+    video_result = saved_payload["videos"][0]
+
+    assert len(video_result["analysis"]) == 2
+    assert video_result["analysis"][0]["frame"] == frame_a.name
+    assert video_result["analysis"][1]["frame"] == frame_b.name

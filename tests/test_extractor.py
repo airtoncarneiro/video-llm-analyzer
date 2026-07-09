@@ -239,7 +239,8 @@ class ExtractorTest(unittest.TestCase):
             self.assertEqual(video_payload["video"], "sample.mp4")
             self.assertEqual(video_payload["total_frames"], 2)
             self.assertEqual(video_payload["frames_enviados_llm"], 2)
-            self.assertEqual(video_payload["analysis"]["get-date"], "2026-07-08")
+            self.assertEqual(len(video_payload["analysis"]), 2)
+            self.assertEqual(video_payload["analysis"][0]["analysis"]["get-date"], "2026-07-08")
 
 
 if __name__ == "__main__":

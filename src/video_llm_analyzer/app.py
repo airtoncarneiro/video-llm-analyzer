@@ -45,16 +45,25 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
             frames_saved += extraction_result.frames_saved
 
             if llm_client is not None:
-                analysis = normalize_video_analysis(
-                    llm_client.analyze_images(extraction_result.saved_frame_paths, prompt)
-                )
-                llm_requests += 1
+                per_frame_analysis: list[dict[str, Any]] = []
+                for frame_path in extraction_result.saved_frame_paths:
+                    analysis = normalize_video_analysis(
+                        llm_client.analyze_images([frame_path], prompt)
+                    )
+                    llm_requests += 1
+                    per_frame_analysis.append(
+                        {
+                            "frame": frame_path.name,
+                            "analysis": analysis,
+                        }
+                    )
+
                 video_results.append(
                     {
                         "video": video_path.name,
                         "total_frames": extraction_result.frames_read,
                         "frames_enviados_llm": extraction_result.frames_saved,
-                        "analysis": analysis,
+                        "analysis": per_frame_analysis,
                     }
                 )
         finally:
