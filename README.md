@@ -7,12 +7,14 @@ Aplicacao Python para ler videos da pasta `video/`, comparar frame a frame e gra
 ```text
 .
 ├── frames/                  # Saida dos frames extraidos
-├── output/                  # JSON agregado gerado pelo LLM
+├── output/                  # JSONs gerados pelo LLM
+├── prompts/                 # Prompts adicionais usados pela aplicacao
 ├── video/                   # Entrada dos arquivos de video
 ├── src/video_llm_analyzer/  # Codigo da aplicacao
 ├── tests/                   # Testes
 ├── config.ini               # Valores padrao da aplicacao
-├── prompt.md                # Prompt enviado ao LLM
+├── prompt.md                # Prompt para analise frame a frame
+├── prompts/synthesis_prompt.md  # Prompt para sintese final do JSON
 ├── pyproject.toml
 └── README.md
 ```
@@ -62,6 +64,12 @@ Ou:
 - `--output-file`: caminho do JSON agregado gerado ao final.
 - `--config`: caminho de um arquivo de configuracao alternativo.
 
+A aplicacao tambem aceita os seguintes caminhos de configuracao via `config.ini`:
+- `synthesis_prompt_file`: prompt usado para sintetizar o JSON final.
+- `synthesized_output_file`: arquivo JSON sintetizado gerado ao final do processo.
+- `log_level`: nivel de log (`INFO`, `DEBUG`, `WARNING`, `ERROR`).
+- `log_file`: arquivo onde os logs serao gravados.
+
 Por padrao, o primeiro frame de cada video e salvo, e os frames seguintes sao comparados com o ultimo frame salvo.
 
 ## Configuracao
@@ -84,6 +92,10 @@ api_url = http://localhost:1234/api/v1/chat
 model = qwen/qwen3-vl-8b
 prompt_file = prompt.md
 output_file = output/analysis.json
+synthesis_prompt_file = prompts/synthesis_prompt.md
+synthesized_output_file = output/analysis_synthesized.json
+log_level = INFO
+log_file = output/app.log
 system_prompt = Responda somente com JSON valido.
 timeout_seconds = 300
 ```
@@ -98,12 +110,12 @@ Quando `debug = false`, as imagens sao excluidas depois que cada video termina d
 Para cada video, a aplicacao:
 
 1. Extrai os frames diferentes para `frames/`.
-2. Envia todos os frames extraidos daquele video junto com o conteudo de `prompt.md` para a API LLM.
-3. Aguarda o retorno do LLM em JSON consolidado para aquele video.
-4. Repete o processo para os demais videos.
-5. Junta os resultados em um unico arquivo, por padrao `output/analysis.json`.
+2. Envia cada frame extraido ao LLM junto com o conteudo de `prompt.md` para obter a analise por imagem.
+3. Agrupa as analises em um JSON detalhado por video, salvo em `output/analysis.json`.
+4. Envia esse JSON detalhado ao LLM novamente, usando `prompts/synthesis_prompt.md`, para gerar uma sintese consolidada por video.
+5. Salva o JSON sintetizado em `output/analysis_synthesized.json`.
 
-O JSON final usa este formato:
+O JSON detalhado usa este formato:
 
 ```json
 {
@@ -123,6 +135,21 @@ O JSON final usa este formato:
 
 - `total_frames`: total de frames lidos do video original.
 - `frames_enviados_llm`: quantidade de frames diferentes extraidos e enviados ao LLM.
+
+O JSON sintetizado final usa este formato:
+
+```json
+{
+  "video1_pegou.mp4": {
+    "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+    "terminal_aberto": false,
+    "total_frames": 693,
+    "frames_enviados_llm": 5
+  }
+}
+```
+
+Os logs da aplicacao aparecem no terminal e tambem sao gravados em `output/app.log`, conforme configurado em `config.ini`.
 
 Para testar apenas a extracao sem chamar o LLM:
 

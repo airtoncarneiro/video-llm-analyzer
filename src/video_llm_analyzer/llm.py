@@ -19,6 +19,8 @@ class LLMConfig:
     output_file: Path = Path("output/analysis.json")
     synthesis_prompt_file: Path = Path("prompts/synthesis_prompt.md")
     synthesized_output_file: Path = Path("output/analysis_synthesized.json")
+    log_level: str = "INFO"
+    log_file: Path = Path("output/app.log")
     system_prompt: str = "Responda somente com JSON valido."
     timeout_seconds: int = 300
 

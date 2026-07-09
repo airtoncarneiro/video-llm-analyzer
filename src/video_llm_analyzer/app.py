@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,27 @@ from video_llm_analyzer.extractor import (
 )
 from video_llm_analyzer.llm import LLMClient, LLMConfig, load_prompt, save_aggregated_json
 
+logger = logging.getLogger("video_llm_analyzer")
+
+
+def configure_logging(llm_config: LLMConfig) -> None:
+    log_level = getattr(logging, str(llm_config.log_level).upper(), logging.INFO)
+    log_file = llm_config.log_file
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    logger.setLevel(log_level)
+    logger.handlers.clear()
+
+    formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(stream_handler)
+
+    file_handler = logging.FileHandler(log_file, encoding="utf-8")
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+
 
 @dataclass(frozen=True)
 class ProcessingResult:
@@ -23,9 +45,19 @@ class ProcessingResult:
 
 
 def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -> ProcessingResult:
+    configure_logging(llm_config)
     extraction_config.frames_dir.mkdir(parents=True, exist_ok=True)
+    logger.info("Iniciando processamento")
+    logger.info(
+        "Config: video_dir=%s frames_dir=%s debug=%s llm_enabled=%s",
+        extraction_config.video_dir,
+        extraction_config.frames_dir,
+        extraction_config.debug,
+        llm_config.enabled,
+    )
 
     if not extraction_config.debug:
+        logger.info("Limpando diretorio de frames")
         clear_frames_dir(extraction_config.frames_dir)
 
     prompt = load_prompt(llm_config.prompt_file) if llm_config.enabled else ""
@@ -40,16 +72,27 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
     frames_saved = 0
     llm_requests = 0
 
-    for video_path in discover_videos(extraction_config.video_dir):
+    discovered_videos = discover_videos(extraction_config.video_dir)
+    logger.info("Videos encontrados: %d", len(discovered_videos))
+
+    for video_path in discovered_videos:
+        logger.info("Processando video: %s", video_path.name)
         try:
             extraction_result = extract_changed_frames_from_video(video_path, extraction_config)
             videos_processed += 1
             frames_read += extraction_result.frames_read
             frames_saved += extraction_result.frames_saved
+            logger.info(
+                "Frames lidos para %s: %d | frames salvos: %d",
+                video_path.name,
+                extraction_result.frames_read,
+                extraction_result.frames_saved,
+            )
 
             if llm_client is not None:
                 per_frame_analysis: list[dict[str, Any]] = []
                 for frame_path in extraction_result.saved_frame_paths:
+                    logger.info("Enviando frame ao LLM: %s", frame_path.name)
                     analysis = normalize_video_analysis(
                         llm_client.analyze_images([frame_path], prompt)
                     )
@@ -76,12 +119,15 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
     output_file = None
     if llm_config.enabled:
         output_file = llm_config.output_file
+        logger.info("Salvando JSON detalhado em %s", output_file)
         save_aggregated_json(output_file, {"videos": video_results})
 
         if llm_client is not None:
+            logger.info("Gerando JSON sintetizado")
             synthesis_payload = _build_synthesis_payload(video_results)
             synthesized_json = llm_client.synthesize_json(synthesis_payload, synthesis_prompt)
             synthesized_output_file = llm_config.synthesized_output_file
+            logger.info("Salvando JSON sintetizado em %s", synthesized_output_file)
             save_aggregated_json(synthesized_output_file, synthesized_json)
 
     return ProcessingResult(
