@@ -52,6 +52,8 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
                 video_results.append(
                     {
                         "video": video_path.name,
+                        "total_frames": extraction_result.frames_read,
+                        "frames_enviados_llm": extraction_result.frames_saved,
                         "analysis": analysis,
                     }
                 )

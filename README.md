@@ -110,6 +110,8 @@ O JSON final usa este formato:
   "videos": [
     {
       "video": "video1_pegou.mp4",
+      "total_frames": 512,
+      "frames_enviados_llm": 5,
       "analysis": {
         "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
         "terminal_aberto": false
@@ -118,6 +120,9 @@ O JSON final usa este formato:
   ]
 }
 ```
+
+- `total_frames`: total de frames lidos do video original.
+- `frames_enviados_llm`: quantidade de frames diferentes extraidos e enviados ao LLM.
 
 Para testar apenas a extracao sem chamar o LLM:
 

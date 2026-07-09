@@ -1,10 +1,13 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 
-from video_llm_analyzer.app import normalize_video_analysis
+from video_llm_analyzer.app import normalize_video_analysis, process_videos
 from video_llm_analyzer.config import load_config, load_llm_config
 from video_llm_analyzer.extractor import (
     ExtractionConfig,
@@ -13,7 +16,7 @@ from video_llm_analyzer.extractor import (
     extract_changed_frames,
     frame_changed,
 )
-from video_llm_analyzer.llm import parse_llm_json_response
+from video_llm_analyzer.llm import LLMConfig, parse_llm_json_response
 
 
 class ExtractorTest(unittest.TestCase):
@@ -188,6 +191,55 @@ class ExtractorTest(unittest.TestCase):
                 "terminal_aberto": False,
             },
         )
+
+    def test_process_videos_writes_frame_metadata_to_aggregated_json(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            video_dir = root / "video"
+            frames_dir = root / "frames"
+            output_file = root / "output" / "analysis.json"
+            prompt_file = root / "prompt.md"
+            video_dir.mkdir()
+            frames_dir.mkdir()
+            prompt_file.write_text("Retorne JSON.", encoding="utf-8")
+
+            video_path = video_dir / "sample.mp4"
+            writer = cv2.VideoWriter(
+                str(video_path),
+                cv2.VideoWriter_fourcc(*"mp4v"),
+                1,
+                (8, 8),
+            )
+            writer.write(np.zeros((8, 8, 3), dtype=np.uint8))
+            writer.write(np.full((8, 8, 3), 255, dtype=np.uint8))
+            writer.release()
+
+            class FakeLLMClient:
+                def __init__(self, config: LLMConfig) -> None:
+                    self.config = config
+
+                def analyze_images(self, image_paths: list[Path], prompt: str) -> dict[str, object]:
+                    return {"get-date": "2026-07-08", "terminal_aberto": True}
+
+            with patch("video_llm_analyzer.app.LLMClient", FakeLLMClient):
+                process_videos(
+                    ExtractionConfig(
+                        video_dir=video_dir,
+                        frames_dir=frames_dir,
+                        min_change_ratio=0.001,
+                        pixel_threshold=1,
+                        debug=True,
+                    ),
+                    LLMConfig(prompt_file=prompt_file, output_file=output_file),
+                )
+
+            payload = json.loads(output_file.read_text(encoding="utf-8"))
+            video_payload = payload["videos"][0]
+
+            self.assertEqual(video_payload["video"], "sample.mp4")
+            self.assertEqual(video_payload["total_frames"], 2)
+            self.assertEqual(video_payload["frames_enviados_llm"], 2)
+            self.assertEqual(video_payload["analysis"]["get-date"], "2026-07-08")
 
 
 if __name__ == "__main__":
