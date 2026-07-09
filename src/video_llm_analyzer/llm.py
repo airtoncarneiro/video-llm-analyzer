@@ -15,7 +15,7 @@ class LLMConfig:
     enabled: bool = True
     api_url: str = "http://localhost:1234/api/v1/chat"
     model: str = "qwen/qwen3-vl-8b"
-    prompt_file: Path = Path("prompt.md")
+    prompt_file: Path = Path("prompts/prompt.md")
     output_file: Path = Path("output/analysis.json")
     synthesis_prompt_file: Path = Path("prompts/synthesis_prompt.md")
     synthesized_output_file: Path = Path("output/analysis_synthesized.json")

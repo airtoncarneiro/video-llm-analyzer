@@ -132,7 +132,7 @@ def test_load_llm_config_reads_synthesis_prompt_and_output_path(tmp_path):
     config_path = tmp_path / "config.ini"
     config_path.write_text(
         "[llm]\n"
-        "prompt_file = prompt.md\n"
+        "prompt_file = prompts/prompt.md\n"
         "output_file = output/analysis.json\n"
         "synthesis_prompt_file = prompts/synthesis.md\n"
         "synthesized_output_file = output/analysis_synthesized.json\n",

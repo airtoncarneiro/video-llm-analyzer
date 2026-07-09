@@ -13,7 +13,7 @@ Aplicacao Python para ler videos da pasta `video/`, comparar frame a frame e gra
 ├── src/video_llm_analyzer/  # Codigo da aplicacao
 ├── tests/                   # Testes
 ├── config.ini               # Valores padrao da aplicacao
-├── prompt.md                # Prompt para analise frame a frame
+├── prompts/prompt.md       # Prompt para analise frame a frame
 ├── prompts/synthesis_prompt.md  # Prompt para sintese final do JSON
 ├── pyproject.toml
 └── README.md
@@ -90,7 +90,7 @@ debug = true
 enabled = true
 api_url = http://localhost:1234/api/v1/chat
 model = qwen/qwen3-vl-8b
-prompt_file = prompt.md
+prompt_file = prompts/prompt.md
 output_file = output/analysis.json
 synthesis_prompt_file = prompts/synthesis_prompt.md
 synthesized_output_file = output/analysis_synthesized.json
@@ -110,7 +110,7 @@ Quando `debug = false`, as imagens sao excluidas depois que cada video termina d
 Para cada video, a aplicacao:
 
 1. Extrai os frames diferentes para `frames/`.
-2. Envia cada frame extraido ao LLM junto com o conteudo de `prompt.md` para obter a analise por imagem.
+2. Envia cada frame extraido ao LLM junto com o conteudo de `prompts/prompt.md` para obter a analise por imagem.
 3. Agrupa as analises em um JSON detalhado por video, salvo em `output/analysis.json`.
 4. Envia esse JSON detalhado ao LLM novamente, usando `prompts/synthesis_prompt.md`, para gerar uma sintese consolidada por video.
 5. Salva o JSON sintetizado em `output/analysis_synthesized.json`.
