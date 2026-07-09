@@ -57,6 +57,33 @@ class LLMClient:
 
         return parse_llm_json_response(json.loads(body))
 
+    def synthesize_json(self, payload: Any, prompt: str) -> Any:
+        request_payload = {
+            "model": self.config.model,
+            "system_prompt": self.config.system_prompt,
+            "input": [
+                {"type": "text", "content": prompt + "\n\nJSON para sintetizar:\n" + json.dumps(payload, ensure_ascii=False, indent=2)},
+            ],
+        }
+
+        request = urllib.request.Request(
+            self.config.api_url,
+            data=json.dumps(request_payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        try:
+            with urllib.request.urlopen(request, timeout=self.config.timeout_seconds) as response:
+                body = response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            error_body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Falha ao chamar a API LLM: HTTP {exc.code} - {error_body}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Falha ao chamar a API LLM: {exc}") from exc
+
+        return parse_llm_json_response(json.loads(body))
+
 
 def load_prompt(prompt_file: Path) -> str:
     return prompt_file.read_text(encoding="utf-8")

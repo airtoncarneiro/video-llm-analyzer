@@ -17,6 +17,16 @@ class FakeLLMClient:
             "terminal_aberto": True,
         }
 
+    def synthesize_json(self, payload, prompt):
+        return {
+            "video.mp4": {
+                "get-date": "Wednesday, July 1, 2026 3:32:45 PM",
+                "terminal_aberto": True,
+                "total_frames": 1,
+                "frames_enviados_llm": 1,
+            }
+        }
+
 
 def test_process_videos_writes_one_analysis_entry_per_saved_frame(monkeypatch, tmp_path):
     video_path = tmp_path / "video.mp4"
@@ -60,3 +70,54 @@ def test_process_videos_writes_one_analysis_entry_per_saved_frame(monkeypatch, t
     assert len(video_result["analysis"]) == 2
     assert video_result["analysis"][0]["frame"] == frame_a.name
     assert video_result["analysis"][1]["frame"] == frame_b.name
+
+
+def test_process_videos_writes_synthesized_json_after_processing(monkeypatch, tmp_path):
+    video_path = tmp_path / "video.mp4"
+    video_path.write_bytes(b"video")
+
+    frames_dir = tmp_path / "frames"
+    frames_dir.mkdir()
+    frame_path = frames_dir / "sample_frame.jpg"
+    frame_path.write_bytes(b"frame")
+
+    class SynthesisLLMClient(FakeLLMClient):
+        def synthesize_json(self, payload, prompt):
+            return {
+                "video.mp4": {
+                    "get-date": "2026-07-09 10:00:00",
+                    "terminal_aberto": True,
+                    "total_frames": 1,
+                    "frames_enviados_llm": 1,
+                }
+            }
+
+    monkeypatch.setattr(app_module, "discover_videos", lambda _: [video_path])
+    monkeypatch.setattr(
+        app_module,
+        "extract_changed_frames_from_video",
+        lambda video_path, config: VideoExtractionResult(
+            video_path=video_path,
+            frames_read=1,
+            frames_saved=1,
+            saved_frame_paths=[frame_path],
+        ),
+    )
+    monkeypatch.setattr(app_module, "load_prompt", lambda _: "prompt")
+    monkeypatch.setattr(app_module, "LLMClient", SynthesisLLMClient)
+
+    extraction_config = ExtractionConfig(
+        video_dir=tmp_path / "videos",
+        frames_dir=frames_dir,
+        debug=True,
+    )
+    llm_config = LLMConfig(enabled=True, output_file=tmp_path / "output" / "analysis.json")
+
+    process_videos(extraction_config, llm_config)
+
+    synthesized_path = llm_config.output_file.with_name("analysis_synthesized.json")
+    assert synthesized_path.exists()
+
+    synthesized_payload = json.loads(synthesized_path.read_text(encoding="utf-8"))
+    assert synthesized_payload["video.mp4"]["terminal_aberto"] is True
+    assert synthesized_payload["video.mp4"]["total_frames"] == 1

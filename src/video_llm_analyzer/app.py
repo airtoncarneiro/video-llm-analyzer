@@ -12,6 +12,23 @@ from video_llm_analyzer.extractor import (
 )
 from video_llm_analyzer.llm import LLMClient, LLMConfig, load_prompt, save_aggregated_json
 
+SYNTHESIS_PROMPT = """Você é um assistente de ETL. Receberá um JSON com análises de frames de vídeos. Retorne APENAS um JSON sintetizado por vídeo, sem texto adicional, seguindo estritamente estas regras:
+
+1. \"get-date\": Retorne a data e hora completas (extraída do primeiro frame que contenha a data completa).
+2. \"terminal_aberto\": Avalie a sequência de frames. Se todos forem true, retorne true. Se os últimos frames mudaram para false, retorne false (o estado final prevalece).
+3. \"total_frames\" e \"frames_enviados_llm\": Copie os valores exatos do objeto raiz do vídeo.
+
+Formato de saída obrigatório:
+{
+  \"nome_do_video.mp4\": {
+    \"get-date\": \"data e hora completas\",
+    \"terminal_aberto\": true/false,
+    \"total_frames\": 0,
+    \"frames_enviados_llm\": 0
+  }
+}
+"""
+
 
 @dataclass(frozen=True)
 class ProcessingResult:
@@ -75,6 +92,12 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
         output_file = llm_config.output_file
         save_aggregated_json(output_file, {"videos": video_results})
 
+        if llm_client is not None:
+            synthesis_payload = _build_synthesis_payload(video_results)
+            synthesized_json = llm_client.synthesize_json(synthesis_payload, SYNTHESIS_PROMPT)
+            synthesized_output_file = output_file.with_name("analysis_synthesized.json")
+            save_aggregated_json(synthesized_output_file, synthesized_json)
+
     return ProcessingResult(
         videos_processed=videos_processed,
         frames_read=frames_read,
@@ -120,3 +143,14 @@ def _normalize_bool(value: Any) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in {"true", "1", "yes", "y", "sim"}
     return bool(value)
+
+
+def _build_synthesis_payload(video_results: list[dict[str, Any]]) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    for video_result in video_results:
+        payload[video_result["video"]] = {
+            "total_frames": video_result["total_frames"],
+            "frames_enviados_llm": video_result["frames_enviados_llm"],
+            "analysis": video_result["analysis"],
+        }
+    return payload

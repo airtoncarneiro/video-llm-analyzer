@@ -221,6 +221,16 @@ class ExtractorTest(unittest.TestCase):
                 def analyze_images(self, image_paths: list[Path], prompt: str) -> dict[str, object]:
                     return {"get-date": "2026-07-08", "terminal_aberto": True}
 
+                def synthesize_json(self, payload: object, prompt: str) -> dict[str, object]:
+                    return {
+                        "sample.mp4": {
+                            "get-date": "2026-07-08",
+                            "terminal_aberto": True,
+                            "total_frames": 2,
+                            "frames_enviados_llm": 2,
+                        }
+                    }
+
             with patch("video_llm_analyzer.app.LLMClient", FakeLLMClient):
                 process_videos(
                     ExtractionConfig(
