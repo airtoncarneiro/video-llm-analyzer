@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 from video_llm_analyzer.app import process_videos
@@ -27,6 +28,43 @@ class FakeLLMClient:
                 "frames_enviados_llm": 1,
             }
         }
+
+
+def test_colored_formatter_adds_ansi_sequences_for_terminal_output():
+    formatter = app_module.ColoredFormatter("%(asctime)s - %(levelname)s - %(message)s")
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="hello world",
+        args=(),
+        exc_info=None,
+    )
+
+    formatted = formatter.format(record)
+
+    assert "\x1b[" in formatted
+    assert "INFO" in formatted
+    assert "hello world" in formatted
+
+
+def test_colored_formatter_highlights_pipeline_messages():
+    formatter = app_module.ColoredFormatter("%(message)s")
+    record = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="Salvando JSON detalhado em output/analysis.json",
+        args=(),
+        exc_info=None,
+    )
+
+    formatted = formatter.format(record)
+
+    assert "\033[92m" in formatted
+    assert "Salvando JSON detalhado" in formatted
 
 
 def test_process_videos_writes_one_analysis_entry_per_saved_frame(monkeypatch, tmp_path):

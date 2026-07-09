@@ -16,6 +16,50 @@ from video_llm_analyzer.llm import LLMClient, LLMConfig, load_prompt, save_aggre
 logger = logging.getLogger("video_llm_analyzer")
 
 
+class ColoredFormatter(logging.Formatter):
+    COLORS = {
+        logging.DEBUG: "\033[90m",
+        logging.INFO: "\033[94m",
+        logging.WARNING: "\033[93m",
+        logging.ERROR: "\033[91m",
+        logging.CRITICAL: "\033[95m",
+    }
+    RESET = "\033[0m"
+    SPECIAL_COLORS = {
+        "processando video": "\033[96m",
+        "videos encontrados": "\033[96m",
+        "iniciando processamento": "\033[92m",
+        "enviando frame ao llm": "\033[95m",
+        "gerando json sintetizado": "\033[92m",
+        "salvando json": "\033[92m",
+        "config:": "\033[90m",
+    }
+
+    def format(self, record: logging.LogRecord) -> str:
+        message = record.getMessage()
+        color = self._get_message_color(message)
+        if color is None:
+            color = self.COLORS.get(record.levelno, self.RESET)
+
+        record.levelname = f"{color}{record.levelname}{self.RESET}"
+        try:
+            formatted = super().format(record)
+        finally:
+            record.levelname = record.levelname.replace(color, "", 1).replace(self.RESET, "", 1)
+
+        if color != self.RESET and color != self.COLORS.get(record.levelno, self.RESET):
+            return formatted.replace(message, f"{color}{message}{self.RESET}", 1)
+
+        return formatted
+
+    def _get_message_color(self, message: str) -> str | None:
+        normalized = message.lower()
+        for token, color in self.SPECIAL_COLORS.items():
+            if token in normalized:
+                return color
+        return None
+
+
 def configure_logging(llm_config: LLMConfig) -> None:
     log_level = getattr(logging, str(llm_config.log_level).upper(), logging.INFO)
     log_file = llm_config.log_file
@@ -24,14 +68,15 @@ def configure_logging(llm_config: LLMConfig) -> None:
     logger.setLevel(log_level)
     logger.handlers.clear()
 
-    formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+    plain_formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+    color_formatter = ColoredFormatter("%(asctime)s - %(levelname)s - %(message)s")
 
     stream_handler = logging.StreamHandler()
-    stream_handler.setFormatter(formatter)
+    stream_handler.setFormatter(color_formatter)
     logger.addHandler(stream_handler)
 
     file_handler = logging.FileHandler(log_file, encoding="utf-8")
-    file_handler.setFormatter(formatter)
+    file_handler.setFormatter(plain_formatter)
     logger.addHandler(file_handler)
 
 
@@ -47,7 +92,7 @@ class ProcessingResult:
 def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -> ProcessingResult:
     configure_logging(llm_config)
     extraction_config.frames_dir.mkdir(parents=True, exist_ok=True)
-    logger.info("Iniciando processamento")
+    logger.info("Iniciando processamento ==========")
     logger.info(
         "Config: video_dir=%s frames_dir=%s debug=%s llm_enabled=%s",
         extraction_config.video_dir,
@@ -129,6 +174,8 @@ def process_videos(extraction_config: ExtractionConfig, llm_config: LLMConfig) -
             synthesized_output_file = llm_config.synthesized_output_file
             logger.info("Salvando JSON sintetizado em %s", synthesized_output_file)
             save_aggregated_json(synthesized_output_file, synthesized_json)
+
+    logger.info("Processamento concluido ==========")
 
     return ProcessingResult(
         videos_processed=videos_processed,
