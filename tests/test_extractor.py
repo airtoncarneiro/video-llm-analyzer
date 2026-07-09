@@ -5,7 +5,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from video_llm_analyzer.config import load_config
-from video_llm_analyzer.extractor import clear_frames_dir, discover_videos, frame_changed
+from video_llm_analyzer.extractor import (
+    ExtractionConfig,
+    clear_frames_dir,
+    discover_videos,
+    extract_changed_frames,
+    frame_changed,
+)
 
 
 class ExtractorTest(unittest.TestCase):
@@ -78,6 +84,23 @@ class ExtractorTest(unittest.TestCase):
 
             clear_frames_dir(frames_dir)
 
+            self.assertEqual(sorted(path.name for path in frames_dir.iterdir()), [".gitkeep"])
+
+    def test_extract_changed_frames_clears_existing_images_on_start_when_debug_is_false(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            video_dir = root / "video"
+            frames_dir = root / "frames"
+            video_dir.mkdir()
+            frames_dir.mkdir()
+            (frames_dir / ".gitkeep").touch()
+            (frames_dir / "old_frame.jpg").touch()
+
+            result = extract_changed_frames(
+                ExtractionConfig(video_dir=video_dir, frames_dir=frames_dir, debug=False)
+            )
+
+            self.assertEqual(result.videos_processed, 0)
             self.assertEqual(sorted(path.name for path in frames_dir.iterdir()), [".gitkeep"])
 
 

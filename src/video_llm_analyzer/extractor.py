@@ -53,6 +53,9 @@ def extract_changed_frames(config: ExtractionConfig) -> ExtractionResult:
     _validate_config(config)
     config.frames_dir.mkdir(parents=True, exist_ok=True)
 
+    if not config.debug:
+        clear_frames_dir(config.frames_dir)
+
     videos_processed = 0
     frames_read = 0
     frames_saved = 0
